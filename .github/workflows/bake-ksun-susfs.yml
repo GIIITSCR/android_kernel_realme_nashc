@@ -1,0 +1,61 @@
+name: Bake KernelSU-Next + SUSFS into kernel source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '15.0'
+          fetch-depth: 1
+
+      - name: Fetch patches & scripts
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ksun"
+          BASE="https://raw.githubusercontent.com/GIIITSCR/rmx3085-kernel-ksun-susfs/4646efd"
+          curl -fsSL "$BASE/patches/nashc-4.19-susfs-v2.2.0.patch" -o "$RUNNER_TEMP/ksun/susfs.patch"
+          curl -fsSL "$BASE/scripts/apply_ksu_hooks.py" -o "$RUNNER_TEMP/ksun/apply_ksu_hooks.py"
+          curl -fsSL "$BASE/scripts/susfs_bridge.py" -o "$RUNNER_TEMP/ksun/susfs_bridge.py"
+          ls -la "$RUNNER_TEMP/ksun"
+
+      - name: Apply SUSFS patch and KernelSU-Next hooks
+        run: |
+          set -euo pipefail
+          exec > >(tee -a "$GITHUB_WORKSPACE/bake.log") 2>&1
+          echo "Base kernel: $(sed -n '1,6p' Makefile | tr '\n' ' ') HEAD=$(git rev-parse --short HEAD)"
+          if ! git apply "$RUNNER_TEMP/ksun/susfs.patch" 2>/dev/null; then
+            echo 'git apply failed, falling back to patch -p1 --fuzz=3'
+            patch -p1 --forward --fuzz=3 --no-backup-if-mismatch < "$RUNNER_TEMP/ksun/susfs.patch"
+          fi
+          test -f fs/susfs.c
+          echo 'SUSFS patch ok'
+          git clone --depth=1 -b legacy https://github.com/KernelSU-Next/KernelSU-Next.git KernelSU-Next
+          rm -rf KernelSU-Next/.git
+          python3 "$RUNNER_TEMP/ksun/apply_ksu_hooks.py" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/KernelSU-Next" --susfs
+          grep -E 'CONFIG_KSU=|CONFIG_KSU_MANUAL_HOOK=|CONFIG_KSU_SUSFS=' arch/arm64/configs/nashc_defconfig
+
+      - name: Commit and push branch 15.0-ksun-susfs
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B 15.0-ksun-susfs
+          git add -A
+          git commit -m "Integrate KernelSU-Next (legacy) + SUSFS v2.2.0 on 15.0"
+          git push -f origin 15.0-ksun-susfs
+
+      - name: Report Failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          { echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"; echo ''; echo '```'; tail -n 120 bake.log 2>/dev/null || echo 'no bake.log'; echo '```'; } > failure.md
+          gh issue create --title "bake failed ${GITHUB_RUN_ID}" --body-file failure.md || true
