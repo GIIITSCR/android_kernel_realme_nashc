@@ -1,0 +1,70 @@
+Base kernel: # SPDX-License-Identifier: GPL-2.0 VERSION = 4 PATCHLEVEL = 19 SUBLEVEL = 325 EXTRAVERSION = NAME = "People's Front"  HEAD=73ec3ac5d
+git apply failed, falling back to patch -p1 --fuzz=3
+patching file fs/Makefile
+patching file fs/exec.c
+patching file fs/namei.c
+patching file fs/namespace.c
+Hunk #7 succeeded at 3727 (offset 43 lines).
+patching file fs/notify/fdinfo.c
+patching file fs/open.c
+patching file fs/proc/base.c
+patching file fs/proc/cmdline.c
+patching file fs/proc/fd.c
+patching file fs/proc/task_mmu.c
+patching file fs/proc_namespace.c
+patching file fs/readdir.c
+patching file fs/stat.c
+patching file fs/statfs.c
+patching file fs/susfs.c
+patching file include/linux/susfs.h
+patching file include/linux/susfs_def.h
+patching file kernel/kallsyms.c
+patching file kernel/sys.c
+Hunk #2 succeeded at 1269 with fuzz 3.
+patching file mm/memory.c
+Hunk #1 succeeded at 39 with fuzz 2.
+Hunk #2 succeeded at 5192 (offset -54 lines).
+SUSFS patch ok
+Cloning into 'KernelSU-Next'...
+[ok]   drivers/kernelsu -> ../KernelSU-Next/kernel
+[ok]   input.c: applied ksu_handle_input_handle_event
+[ok]   exec.c: applied ksu_handle_execveat_ksud
+[ok]   open.c: applied ksu_handle_faccessat
+[ok]   read_write.c: applied ksu_handle_sys_read
+[ok]   stat.c: applied ksu_handle_stat(&dfd, &filename, &flag);
+[ok]   stat.c: applied ksu_handle_newfstat_ret(&fd, &statbuf);
+[ok]   stat.c: applied ksu_handle_fstat64_ret(&fd, &statbuf);
+[ok]   stat.c: applied SYSCALL_DEFINE4(fstatat64, int, dfd, const char __user *, filename,
+		struct stat64 __user *, statbuf, int, flag)
+{
+	struct kstat stat;
+	int error;
+
+#ifdef CONFIG_KSU
+	ksu_handle_stat(&dfd, &filename, &flag);
+[ok]   reboot.c: applied ksu_handle_sys_reboot
+[ok]   Kconfig: applied config KSU_SUSFS
+[ok]   Kbuild: applied SUSFS_VERSION
+[ok]   init.c: applied <linux/susfs.h>
+[ok]   init.c: applied susfs_init();
+[ok]   selinux.h: applied susfs_is_current_ksu_domain
+[ok]   selinux.c: appended susfs_is_current_ksu_domain
+[ok]   rules.c: applied susfs_set_zygote_sid
+[ok]   supercall.c: applied <linux/susfs.h>
+[ok]   supercall.c: applied SUSFS_MAGIC
+[ok]   dispatch.c: applied <linux/susfs.h>
+[ok]   dispatch.c: applied susfs_start_sdcard_monitor_fn
+[ok]   kernel_umount.h: applied CONFIG_KSU_SUSFS_TRY_UMOUNT
+[ok]   kernel_umount.c: applied CONFIG_KSU_SUSFS
+[ok]   kernel_umount.c: applied CONFIG_KSU_SUSFS_TRY_UMOUNT
+[ok]   kernel_umount.c: applied #if !defined(CONFIG_KSU_SUSFS) || !defined(CONFIG_KSU_SUSFS_TRY_UMOUNT)
+struct umount_tw {
+[ok]   kernel_umount.c: wrapped ksu_handle_umount
+[ok]   setuid_hook.c: applied ksu_handle_extra_susfs_work
+[ok]   setuid_hook.c: applied susfs_is_sid_equal(current_cred()
+[ok]   setuid_hook.c: applied is_zygote_normal_app_uid(new_uid) && ksu_uid_should_umount
+[ok]   setuid_hook.c: applied susfs_set_current_proc_umounted
+[ok]   nashc_defconfig: appended 15 line(s)
+CONFIG_KSU=y
+CONFIG_KSU_MANUAL_HOOK=y
+CONFIG_KSU_SUSFS=y
